@@ -140,7 +140,7 @@ async function openPostgres(): Promise<Db> {
     : undefined;
   const pool = new pg.Pool({ connectionString: config.databaseUrl, ssl, max: 10 });
   pool.on('error', (e) => console.error('[db] idle client error', e.message));
-  await pool.query(SCHEMA);
+  try { await pool.query(SCHEMA); } catch (err) { await pool.end().catch(() => {}); throw err; }
   return {
     async query(sql, params) { return (await pool.query(sql, params as any[])).rows; },
     async tx(fn) {
@@ -181,9 +181,21 @@ export let db: Db;
 
 export async function initDb(opts: { memory?: boolean } = {}): Promise<Db> {
   if (config.databaseUrl && !opts.memory) {
-    db = await openPostgres();
+    // The database may come up a moment after the app on a fresh deploy, so try a few times.
+    for (let attempt = 1; ; attempt++) {
+      try { db = await openPostgres(); break; } catch (err) {
+        if (attempt >= 6) throw err;
+        console.warn(`[db] connection failed (${(err as Error).message}); retrying in ${attempt * 2}s`);
+        await new Promise((r) => setTimeout(r, attempt * 2000));
+      }
+    }
     console.log('[db] connected to Postgres');
   } else {
+    // A hosted container without a mounted disk loses its files on every deploy. Refuse to keep documents there.
+    const railwayNoDisk = !!process.env.RAILWAY_PROJECT_ID && !process.env.RAILWAY_VOLUME_MOUNT_PATH;
+    if (!opts.memory && railwayNoDisk) {
+      throw new Error('DATABASE_URL is not set. On Railway add a PostgreSQL database to the project and set the variable DATABASE_URL to ${{Postgres.DATABASE_URL}} on this service.');
+    }
     const dir = opts.memory ? undefined : path.join(config.dataDir, 'pg');
     db = await openEmbedded(dir);
     if (!opts.memory) console.log(`[db] embedded Postgres at ${dir} (set DATABASE_URL for production)`);

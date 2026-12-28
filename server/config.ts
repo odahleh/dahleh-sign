@@ -10,9 +10,9 @@ const env = process.env;
 export const config = {
   port: Number(env.PORT ?? 3000),
   production: env.NODE_ENV === 'production',
-  /** Public origin used in signing links, e.g. https://sign.example.com. Falls back to the host's own
-   *  address where the platform provides one (Render), then to the request host. */
-  baseUrl: (env.BASE_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''),
+  /** Public origin used in signing links, e.g. https://sign.example.com. Falls back to the address the
+   *  hosting platform assigned (Railway, Render), then to the request host. */
+  baseUrl: (env.BASE_URL || (env.RAILWAY_PUBLIC_DOMAIN ? `https://${env.RAILWAY_PUBLIC_DOMAIN}` : '') || env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''),
   /** Postgres connection string. When unset an embedded Postgres (PGlite) stores data under DATA_DIR. */
   databaseUrl: env.DATABASE_URL ?? '',
   databaseSsl: env.DATABASE_SSL ?? '',

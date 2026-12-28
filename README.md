@@ -59,15 +59,33 @@ database and keep `APP_SECRET`, and you have everything.
 ## Deploy
 
 The app is one container plus one Postgres database. Serve it over HTTPS in production: browsers only allow the
-device-key signature on a secure page. Render and the compose file below both take care of that.
+device-key signature on a secure page. Railway, Render and the compose file below all take care of that.
 
-### Render (blueprint included)
+### Railway
 
 1. Push this repository to GitHub.
-2. In Render choose **New > Blueprint** and select the repository. `render.yaml` creates the web
-   service and a Postgres database in Frankfurt and generates `APP_SECRET`.
-3. Open the service address and create the first account.
-4. Optional: add a custom domain in Render, then set `BASE_URL` to it.
+2. In Railway choose **New Project > Deploy from GitHub repo** and select the repository. Railway
+   builds the `Dockerfile`; `railway.json` sets the health check and restart policy.
+3. In the same project choose **Create > Database > PostgreSQL**.
+4. Open the app service, go to **Variables**, and add:
+   - `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`
+   - `APP_SECRET` with a long random string (`openssl rand -hex 32`)
+5. Under **Settings > Networking** choose **Generate Domain**. You get a free address ending in
+   `.up.railway.app` with HTTPS, and signing links use it automatically.
+6. Open that address and create the first account.
+
+To use your own domain later (for example `sign.yourfirm.com`), add it under **Settings > Networking >
+Custom Domain**, create the DNS record Railway shows you at your domain registrar, and set the
+`BASE_URL` variable to the new address so signing links use it.
+
+Pick a European region under **Settings > Deploy** for both the app and the database, and turn on
+database backups if your plan offers them: every signed document lives in the database.
+
+### Render
+
+`render.yaml` is a blueprint for the same setup on Render: choose **New > Blueprint**, select the
+repository, and it creates the web service and a Postgres database in Frankfurt and generates
+`APP_SECRET`.
 
 ### Any server with Docker
 
@@ -86,7 +104,7 @@ Caddy obtains the HTTPS certificate automatically.
 
 ### Elsewhere
 
-The `Dockerfile` runs on Fly.io, Railway, Google Cloud Run and similar platforms unchanged: give it
+The `Dockerfile` runs on Fly.io, Google Cloud Run and similar platforms unchanged: give it
 `DATABASE_URL`, `APP_SECRET` and `BASE_URL`, and use `/healthz` as the health check.
 
 ### Email
