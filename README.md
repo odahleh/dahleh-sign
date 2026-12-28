@@ -159,7 +159,8 @@ https. Claude Code: `claude mcp add --transport http dahleh-sign https://YOUR-DO
 **Claude plugin:** the `claude-plugin/` folder is a ready plugin that bundles this connector with
 instructions that teach Claude how to send documents for signature. Change the address in
 `claude-plugin/.mcp.json` to your own site, zip the folder, and upload it in Claude under
-**Customize > Plugins**.
+**Customize > Plugins**. The plugin folder alone is MIT-licensed; that licence does not
+extend to the rest of this repository.
 
 **With a key instead:** create a key under **Settings > API & agents**. The same page shows these
 commands with your address and key filled in.

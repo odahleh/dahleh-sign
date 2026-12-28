@@ -1,9 +1,18 @@
 {
   "name": "dahleh-sign",
   "displayName": "Dahleh-Sign",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Send documents for electronic signature by shareable link (WhatsApp, SMS or email) in English, Hebrew and Arabic, and follow who has signed.",
-  "author": { "name": "Dahleh-Sign" },
+  "author": {
+    "name": "Dahleh-Sign"
+  },
+  "license": "MIT",
   "homepage": "https://dahleh-sign-production.up.railway.app",
-  "keywords": ["e-signature", "documents", "whatsapp", "hebrew", "arabic"]
+  "keywords": [
+    "e-signature",
+    "documents",
+    "whatsapp",
+    "hebrew",
+    "arabic"
+  ]
 }

@@ -22,3 +22,8 @@ You can disconnect Claude at any time in Dahleh-Sign under Settings > API & agen
 
 The connector address is in `.mcp.json`. If your site lives at a different address, change the
 `url` there to `https://YOUR-DOMAIN/mcp`.
+
+## Licence
+
+The files in this folder are released under the MIT licence (see `LICENSE`). The licence covers this
+plugin only, not the Dahleh-Sign application.
