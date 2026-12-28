@@ -11,6 +11,10 @@ const Builder = lazy(() => import('./Builder'));
 const SendPage = lazy(() => import('./Send'));
 const SubmissionPage = lazy(() => import('./Submission'));
 const SettingsPage = lazy(() => import('./Settings'));
+const ConnectPage = lazy(() => import('./Connect'));
+
+/** The id of an app connection waiting for approval, when the address is /connect?request=<id>. */
+const connectRequest = () => (window.location.pathname === '/connect' ? new URLSearchParams(window.location.search).get('request') ?? '' : '');
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null);
@@ -35,7 +39,8 @@ export default function Admin() {
   if (!session) return <PageLoader />;
   return (
     <SessionCtx.Provider value={{ session, reload }}>
-      {session.needs_setup ? <AuthScreen mode="setup" /> : !session.user ? <AuthScreen mode="login" /> : <Shell />}
+      {session.needs_setup ? <AuthScreen mode="setup" /> : !session.user ? <AuthScreen mode="login" />
+        : window.location.pathname === '/connect' ? <Suspense fallback={<PageLoader />}><ConnectPage /></Suspense> : <Shell />}
     </SessionCtx.Provider>
   );
 }
@@ -48,7 +53,11 @@ function AuthScreen({ mode }: { mode: 'setup' | 'login' }) {
   // A failed Google sign-in comes back as ?auth_error=<code>; show it once and tidy the address bar.
   const [authError] = useState(() => {
     const code = new URLSearchParams(window.location.search).get('auth_error');
-    if (code) window.history.replaceState(null, '', window.location.pathname);
+    if (code) {
+      const rest = new URLSearchParams(window.location.search);
+      rest.delete('auth_error');
+      window.history.replaceState(null, '', window.location.pathname + (rest.size ? `?${rest}` : ''));
+    }
     return code && /^[a-z_]{1,40}$/.test(code) ? code : '';
   });
   const [error, setError] = useState('');
@@ -72,7 +81,7 @@ function AuthScreen({ mode }: { mode: 'setup' | 'login' }) {
         <div className="mb-6 flex justify-center"><Logo name="Dahleh-Sign" /></div>
         <div className="card p-6">
           <h1 className="text-xl font-semibold">{mode === 'setup' ? t('auth.setup_title') : t('auth.login_title')}</h1>
-          <p className="mt-1 text-sm text-muted">{mode === 'setup' ? t('auth.setup_text') : t('auth.login_text')}</p>
+          <p className="mt-1 text-sm text-muted">{mode === 'setup' ? t('auth.setup_text') : connectRequest() ? t('connect.sign_in_first') : t('auth.login_text')}</p>
           <form onSubmit={submit} className="mt-5 space-y-4">
             {mode === 'setup' && <>
               <FormField label={t('auth.org_name')} hint={t('auth.org_name_hint')}><input className="field-input" required maxLength={80} value={form.org_name} onChange={set('org_name')} dir="auto" name="org_name" /></FormField>
@@ -88,7 +97,7 @@ function AuthScreen({ mode }: { mode: 'setup' | 'login' }) {
           {session.google_enabled && (
             <>
               <div className="my-5 flex items-center gap-3 text-[13px] text-muted"><span className="h-px flex-1 bg-line" />{t('auth.or')}<span className="h-px flex-1 bg-line" /></div>
-              <a href="/api/auth/google" data-testid="google-sign-in"
+              <a href={`/api/auth/google${connectRequest() ? `?request=${encodeURIComponent(connectRequest())}` : ''}`} data-testid="google-sign-in"
                 className="flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-line-strong bg-white text-[15px] font-medium text-ink shadow-sm transition-colors hover:bg-canvas">
                 <GoogleIcon className="size-5" />{t('auth.google')}
               </a>

@@ -8,6 +8,7 @@ import { db, getBlob, j, putBlob, randomId } from '../db';
 import { hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../crypto';
 import { endSession, readCookie, requireAuth, startSession } from '../auth';
 import { google, googleAuthUrl, googleEnabled } from '../google';
+import { approveRequest, denyRequest, describeRequest, listConnections, removeConnection } from '../oauth';
 import { HttpError, bad, baseUrlOf, clientIp, notFound, parse, rateLimit } from '../http';
 import { PdfError, imageToPdf, normalizePdf } from '../pdf/render';
 import { getSealInfo, regenerateSeal, uploadSeal } from '../pdf/seal';
@@ -74,6 +75,7 @@ admin.post('/login', async (req, res) => {
 // address. The single exception is the very first account, which can also be created with Google.
 
 const OAUTH_COOKIE = 'dahleh_sign_oauth';
+const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const oauthCookie = (req: Request) => ({ httpOnly: true, sameSite: 'lax' as const, secure: req.secure || (config.production && req.protocol === 'https'), path: '/api/auth' });
 const googleRedirectUri = (req: Request) => `${baseUrlOf(req)}/api/auth/google/callback`;
 
@@ -81,14 +83,17 @@ admin.get('/auth/google', (req, res) => {
   if (!googleEnabled()) throw notFound();
   rateLimit(`google:${clientIp(req)}`, 30, 15 * 60e3);
   const state = randomToken(18), nonce = randomToken(18);
-  res.cookie(OAUTH_COOKIE, `${state}.${nonce}`, { ...oauthCookie(req), maxAge: 10 * 60e3 });
+  // Someone approving an app connection returns to that screen after signing in.
+  const request = typeof req.query.request === 'string' && REQUEST_ID.test(req.query.request) ? req.query.request : '';
+  res.cookie(OAUTH_COOKIE, `${state}.${nonce}.${request}`, { ...oauthCookie(req), maxAge: 10 * 60e3 });
   res.redirect(googleAuthUrl(googleRedirectUri(req), state, nonce));
 });
 
 admin.get('/auth/google/callback', async (req, res) => {
   if (!googleEnabled()) throw notFound();
-  const fail = (code: string) => res.redirect(`/?auth_error=${code}`);
-  const [state, nonce] = (readCookie(req, OAUTH_COOKIE) ?? '').split('.');
+  const [state, nonce, request = ''] = (readCookie(req, OAUTH_COOKIE) ?? '').split('.');
+  const home = REQUEST_ID.test(request) ? `/connect?request=${request}` : '/';
+  const fail = (code: string) => res.redirect(`${home}${home === '/' ? '?' : '&'}auth_error=${code}`);
   res.clearCookie(OAUTH_COOKIE, oauthCookie(req));
   const code = typeof req.query.code === 'string' ? req.query.code : '';
   // The state value ties this response to the browser that started the sign-in.
@@ -111,7 +116,7 @@ admin.get('/auth/google/callback', async (req, res) => {
     userId = id;
   }
   await startSession(req, res, userId);
-  res.redirect('/');
+  res.redirect(home);
 });
 
 admin.post('/logout', async (req, res) => {
@@ -463,8 +468,35 @@ async function settingsView(req: Request) {
     seal: await getSealInfo(s.org_name),
     users: await db.query('select id, name, email, role, created_at from users order by created_at'),
     api_keys: await db.query('select id, name, created_at, last_used_at from api_keys where user_id=$1 order by created_at', [req.user!.id]),
+    connections: await listConnections(req.user!.id),
   };
 }
+
+// ---------- connections of AI apps (see ../oauth.ts) ----------
+
+/** Approving a connection is something a person does in the browser, never a key or another app. */
+function inPerson(req: Request) { if (req.viaApiKey) throw new HttpError(403, 'forbidden'); }
+
+admin.get('/oauth/requests/:id', async (req, res) => {
+  inPerson(req);
+  res.json(await describeRequest(String(req.params.id)));
+});
+
+admin.post('/oauth/requests/:id/approve', async (req, res) => {
+  inPerson(req);
+  res.json({ redirect: await approveRequest(String(req.params.id), req.user!.id) });
+});
+
+admin.post('/oauth/requests/:id/deny', async (req, res) => {
+  inPerson(req);
+  res.json({ redirect: await denyRequest(String(req.params.id)) });
+});
+
+admin.delete('/oauth/connections/:id', async (req, res) => {
+  inPerson(req);
+  await removeConnection(String(req.params.id), req.user!.id);
+  res.json({ ok: true });
+});
 
 admin.get('/settings', async (req, res) => {
   res.json(await settingsView(req));

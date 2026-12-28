@@ -148,8 +148,21 @@ built-in text with your own. The built-in text is a starting point, not legal ad
 
 ## Connect an AI agent
 
-Create a key under **Settings > API & agents**. The same page shows these commands with your address
-and key filled in.
+**Claude (and other apps with connectors):** no key needed. In Claude open **Customize >
+Connectors**, add a custom connector with the address `https://YOUR-DOMAIN/mcp`, and press Connect.
+You are sent to your site to sign in and press **Allow**; Claude then acts as your account. The
+connection is listed under **Settings > API & agents**, where you can disconnect it. This is the MCP
+authorization flow (OAuth 2.1 with PKCE and dynamic client registration), so the site must be on
+https. Claude Code: `claude mcp add --transport http dahleh-sign https://YOUR-DOMAIN/mcp`, then
+`/mcp` to sign in.
+
+**Claude plugin:** the `claude-plugin/` folder is a ready plugin that bundles this connector with
+instructions that teach Claude how to send documents for signature. Change the address in
+`claude-plugin/.mcp.json` to your own site, zip the folder, and upload it in Claude under
+**Customize > Plugins**.
+
+**With a key instead:** create a key under **Settings > API & agents**. The same page shows these
+commands with your address and key filled in.
 
 **MCP** (Claude Code shown; any MCP client that supports HTTP works):
 

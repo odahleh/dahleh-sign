@@ -15,6 +15,7 @@ interface SettingsData {
   seal: { subject: string; issuer: string; self_signed: boolean; not_before: string; not_after: string; fingerprint_sha256: string; source: string };
   users: { id: string; name: string; email: string; role: string }[];
   api_keys: { id: string; name: string; created_at: string; last_used_at: string | null }[];
+  connections: { id: string; client_name: string; redirect_host: string; created_at: string; last_used_at: string | null }[];
 }
 
 type Tab = 'general' | 'email' | 'legal' | 'agents' | 'team';
@@ -192,6 +193,38 @@ export default function SettingsPage() {
         </>}
 
         {tab === 'agents' && <>
+          <Section title={t('settings.claude_title')} text={t('settings.claude_text')}>
+            <div className="space-y-4 text-sm">
+              <div>
+                <div className="label">{t('settings.claude_url')}</div>
+                <div className="flex gap-2">
+                  <input readOnly className="field-input ltr mono" value={mcpUrl} onFocus={(e) => e.target.select()} data-testid="connector-url" />
+                  <Button icon={<Copy className="size-4" />} onClick={() => copy(mcpUrl)}>{t('common.copy')}</Button>
+                </div>
+              </div>
+              <ol className="list-decimal space-y-1.5 ps-5 text-ink-2">
+                <li>{t('settings.claude_step1')}</li>
+                <li>{t('settings.claude_step2')}</li>
+                <li>{t('settings.claude_step3')}</li>
+              </ol>
+              {!data.base_url.startsWith('https://') && <p className="rounded-lg bg-warn-soft px-3 py-2 text-warn">{t('settings.claude_https')}</p>}
+              <div>
+                <div className="label">{t('settings.connections')}</div>
+                {data.connections.length === 0 ? <p className="text-muted">{t('settings.connections_none')}</p> : (
+                  <ul className="divide-y divide-line rounded-lg border border-line" data-testid="connections">
+                    {data.connections.map((c) => (
+                      <li key={c.id} className="flex items-center gap-3 px-3 py-2.5">
+                        <Bot className="size-4 shrink-0 text-muted" aria-hidden />
+                        <span className="min-w-0 flex-1 truncate"><span className="font-medium" dir="auto">{c.client_name || t('connect.unnamed_app')}</span> <span className="ltr text-[13px] text-muted">{c.redirect_host}</span></span>
+                        <span className="text-[13px] text-muted">{c.last_used_at ? t('settings.key_last_used', { date: formatDate(c.last_used_at) }) : t('settings.key_never_used')}</span>
+                        <Button size="sm" onClick={() => run('conn', async () => { await api.del(`/oauth/connections/${c.id}`); await load(); }, t('settings.connection_removed'))}>{t('settings.disconnect')}</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </Section>
           <Section title={t('settings.keys_title')} text={t('settings.keys_text')}>
             {data.api_keys.length > 0 && (
               <ul className="mb-4 divide-y divide-line rounded-lg border border-line">

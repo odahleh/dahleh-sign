@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { config } from '../config';
 import { db } from '../db';
 import { sha256Hex } from '../crypto';
-import { requireAuth, type User } from '../auth';
+import { requireAuth, userForBearer, type User } from '../auth';
+import { resourceMetadataUrl } from '../oauth';
 import { HttpError, bad, baseUrlOf, parse } from '../http';
 import { getSettings } from '../settings';
 import {
@@ -65,13 +66,6 @@ v1.get('/templates', async (_req, res) => {
 // ---------- MCP (Streamable HTTP, stateless) ----------
 
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-
-async function userForKey(key: string): Promise<User | null> {
-  const rows = await db.query('select u.id, u.email, u.name, u.role, k.id as key_id from api_keys k join users u on u.id = k.user_id where k.token_hash=$1', [sha256Hex(key)]);
-  if (!rows[0]) return null;
-  db.query('update api_keys set last_used_at = now() where id=$1', [rows[0].key_id]).catch(() => {});
-  return { id: rows[0].id, email: rows[0].email, name: rows[0].name, role: rows[0].role };
-}
 
 function explain(e: any): string {
   if (e instanceof HttpError) return e.message && e.message !== e.code ? e.message : e.code;
@@ -136,12 +130,17 @@ async function handleRpc(msg: any, user: User, req: Request): Promise<object | n
 export const mcp = Router();
 mcp.use(express.json({ limit: '45mb' }));
 
-/** The API key travels in the Authorization header, or in the URL for clients that cannot set headers. */
+/**
+ * The credential travels in the Authorization header: an API key, or the access token an app received
+ * when a person approved its connection. An API key may also sit in the URL for clients that cannot
+ * set headers. A request without a valid credential is told where to find the sign-in description.
+ */
 async function mcpEndpoint(req: Request, res: Response) {
   const key = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') ?? '')?.[1] ?? (req.params.key as string | undefined);
-  const user = key ? await userForKey(key) : null;
+  const user = key ? await userForBearer(key) : null;
   if (!user) {
-    res.status(401).set('www-authenticate', 'Bearer realm="dahleh-sign"').json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Missing or invalid API key. Create one under Settings > API & agents.' } });
+    res.status(401).set('www-authenticate', `Bearer realm="dahleh-sign", resource_metadata="${resourceMetadataUrl(baseUrlOf(req))}"`)
+      .json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Sign in is required. Connect through your app, or send an API key from Settings > API & agents.' } });
     return;
   }
   if (req.method !== 'POST') {
@@ -254,7 +253,8 @@ function llmsTxt(baseUrl: string, org: string) {
 
 ## Connect an agent
 
-- MCP (Streamable HTTP): ${baseUrl}/mcp with header \`Authorization: Bearer <API key>\`
+- Claude and other apps with connectors: add ${baseUrl}/mcp as a custom connector and sign in when asked. No key is needed.
+- MCP (Streamable HTTP) with a key: ${baseUrl}/mcp with header \`Authorization: Bearer <API key>\`
 - MCP for clients that cannot send headers: ${baseUrl}/mcp/<API key>
 - REST: ${baseUrl}/api/v1 with the same Authorization header
 - OpenAPI description: ${baseUrl}/api/openapi.json

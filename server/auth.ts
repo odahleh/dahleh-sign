@@ -3,6 +3,7 @@ import { db } from './db';
 import { randomToken, sha256Hex } from './crypto';
 import { HttpError } from './http';
 import { config } from './config';
+import { userForAccessToken } from './oauth';
 
 export interface User { id: string; email: string; name: string; role: string }
 
@@ -42,19 +43,23 @@ export async function endSession(req: Request, res: Response): Promise<void> {
   res.clearCookie(COOKIE, { path: '/' });
 }
 
-/** Resolves the signed-in user from the session cookie or an API key; does not reject. */
+/** The person a bearer credential belongs to: an API key, or an access token of a connected app. */
+export async function userForBearer(token: string): Promise<User | null> {
+  const rows = await db.query<User & { key_id: string }>(
+    'select u.id, u.email, u.name, u.role, k.id as key_id from api_keys k join users u on u.id = k.user_id where k.token_hash=$1',
+    [sha256Hex(token)],
+  );
+  if (!rows[0]) return userForAccessToken(token);
+  db.query('update api_keys set last_used_at = now() where id=$1', [rows[0].key_id]).catch(() => {});
+  return { id: rows[0].id, email: rows[0].email, name: rows[0].name, role: rows[0].role };
+}
+
+/** Resolves the signed-in user from the session cookie or a bearer credential; does not reject. */
 export async function loadUser(req: Request, _res: Response, next: NextFunction) {
   const bearer = /^Bearer\s+(\S+)$/i.exec(req.get('authorization') ?? '')?.[1];
   if (bearer) {
-    const rows = await db.query<User & { key_id: string }>(
-      'select u.id, u.email, u.name, u.role, k.id as key_id from api_keys k join users u on u.id = k.user_id where k.token_hash=$1',
-      [sha256Hex(bearer)],
-    );
-    if (rows[0]) {
-      req.user = { id: rows[0].id, email: rows[0].email, name: rows[0].name, role: rows[0].role };
-      req.viaApiKey = true;
-      db.query('update api_keys set last_used_at = now() where id=$1', [rows[0].key_id]).catch(() => {});
-    }
+    const user = await userForBearer(bearer);
+    if (user) { req.user = user; req.viaApiKey = true; }
     return next();
   }
   const token = readCookie(req, COOKIE);

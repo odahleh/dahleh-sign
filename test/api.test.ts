@@ -452,3 +452,122 @@ test('privacy policy: public page data and its settings', async () => {
   assert.match(page.headers.get('content-type') ?? '', /text\/html/);
   await api('/api/settings', { method: 'PUT', body: { privacy_text: '' } });
 });
+
+test('an app connects by sign-in (OAuth) instead of an API key', async () => {
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js');
+  const { UnauthorizedError } = await import('@modelcontextprotocol/sdk/client/auth.js');
+  const json = (body: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const form = (body: Record<string, string>) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
+
+  // Without credentials the endpoint says where sign-in is described, and the descriptions agree with each other.
+  const bare = await fetch(`${base}/mcp`, json({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
+  assert.equal(bare.status, 401);
+  const metaUrl = /resource_metadata="([^"]+)"/.exec(bare.headers.get('www-authenticate') ?? '')?.[1];
+  assert.equal(metaUrl, `${base}/.well-known/oauth-protected-resource/mcp`);
+  const resource = await (await fetch(metaUrl!)).json();
+  assert.equal(resource.resource, `${base}/mcp`);
+  assert.deepEqual(await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json(), resource);
+  const server = await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json();
+  assert.equal(server.issuer, resource.authorization_servers[0]);
+  assert.equal(server.registration_endpoint, `${base}/register`);
+  assert.deepEqual(server.code_challenge_methods_supported, ['S256']);
+  const unknown = await fetch(`${base}/.well-known/openid-configuration`);
+  assert.equal(unknown.status, 404);
+  assert.match(unknown.headers.get('content-type') ?? '', /json/, 'not the web app page');
+
+  // An app may only send people back to a secure address or to their own computer.
+  for (const bad of ['http://evil.example/cb', 'javascript:alert(1)', 'data:text/html,x']) {
+    assert.equal((await fetch(`${base}/register`, json({ redirect_uris: [bad], client_name: 'Bad' }))).status, 400, bad);
+  }
+
+  // The official client library drives discovery, registration and the PKCE exchange.
+  const store: { client?: any; tokens?: any; verifier?: string; authUrl?: URL } = {};
+  const authProvider: any = {
+    redirectUrl: 'https://claude.ai/api/mcp/auth_callback',
+    clientMetadata: { client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' },
+    clientInformation: () => store.client,
+    saveClientInformation: (c: any) => { store.client = c; },
+    tokens: () => store.tokens,
+    saveTokens: (t: any) => { store.tokens = t; },
+    redirectToAuthorization: (url: URL) => { store.authUrl = url; },
+    saveCodeVerifier: (v: string) => { store.verifier = v; },
+    codeVerifier: () => store.verifier,
+    state: () => 'state-123',
+  };
+  const first = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { authProvider });
+  await assert.rejects(new Client({ name: 'test', version: '1' }).connect(first), UnauthorizedError);
+  assert.ok(store.authUrl, 'the client was sent to the approval page');
+  assert.equal(store.authUrl!.origin + store.authUrl!.pathname, `${base}/authorize`);
+
+  // The browser lands on the approval screen, which only a signed-in person can answer.
+  const landing = await fetch(store.authUrl!, { redirect: 'manual' });
+  assert.equal(landing.status, 302);
+  const requestId = /^\/connect\?request=([A-Za-z0-9_-]+)$/.exec(landing.headers.get('location') ?? '')?.[1];
+  assert.ok(requestId, landing.headers.get('location') ?? '');
+  const saved = cookie;
+  cookie = '';
+  assert.equal((await api(`/api/oauth/requests/${requestId}/approve`, { method: 'POST', body: {} })).status, 401, 'not signed in');
+  assert.equal((await api(`/api/oauth/requests/${requestId}/approve`, { method: 'POST', body: {}, headers: { authorization: `Bearer ${apiKey}` } })).status, 403, 'a key cannot approve');
+  cookie = saved;
+  assert.deepEqual((await api(`/api/oauth/requests/${requestId}`)).json, { client_name: 'Claude', redirect_host: 'claude.ai', local: false });
+  assert.equal((await api('/api/oauth/requests/AAAAAAAAAAAAAAAAAAAAAAAA')).status, 404);
+
+  const approved = await api(`/api/oauth/requests/${requestId}/approve`, { method: 'POST', body: {} });
+  assert.equal(approved.status, 200);
+  const back = new URL(approved.json.redirect);
+  assert.equal(back.origin + back.pathname, 'https://claude.ai/api/mcp/auth_callback');
+  assert.equal(back.searchParams.get('state'), 'state-123');
+  const code = back.searchParams.get('code')!;
+  assert.equal((await api(`/api/oauth/requests/${requestId}/approve`, { method: 'POST', body: {} })).status, 404, 'an approval works once');
+
+  // A stolen code is useless without the secret the app kept to itself.
+  const stolen = await fetch(`${base}/token`, form({ grant_type: 'authorization_code', code, client_id: store.client.client_id, code_verifier: 'x'.repeat(43) }));
+  assert.equal(stolen.status, 400);
+  assert.equal((await stolen.json()).error, 'invalid_grant');
+
+  await first.finishAuth(code);
+  assert.match(store.tokens.access_token, /^dsa_/);
+  const replay = await fetch(`${base}/token`, form({ grant_type: 'authorization_code', code, client_id: store.client.client_id, code_verifier: store.verifier! }));
+  assert.equal((await replay.json()).error, 'invalid_grant', 'a code works once');
+
+  // Connected: the app acts as the person who approved it.
+  const client = new Client({ name: 'test', version: '1' });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { authProvider }));
+  assert.ok((await client.listTools()).tools.some((t) => t.name === 'send_document_for_signature'));
+  const listed: any = await client.callTool({ name: 'list_documents', arguments: { limit: 1 } });
+  assert.ok(!listed.isError, JSON.stringify(listed.content));
+  await client.close();
+
+  // Tokens are renewed with a refresh token that is replaced on each use.
+  const oldAccess = store.tokens.access_token, oldRefresh = store.tokens.refresh_token;
+  const renewed = await (await fetch(`${base}/token`, form({ grant_type: 'refresh_token', refresh_token: oldRefresh, client_id: store.client.client_id }))).json();
+  assert.match(renewed.access_token, /^dsa_/);
+  assert.notEqual(renewed.refresh_token, oldRefresh);
+  assert.equal((await (await fetch(`${base}/token`, form({ grant_type: 'refresh_token', refresh_token: oldRefresh, client_id: store.client.client_id }))).json()).error, 'invalid_grant');
+  const call = (token: string) => fetch(`${base}/mcp`, { ...json({ jsonrpc: '2.0', id: 1, method: 'tools/list' }), headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` } });
+  assert.equal((await call(renewed.access_token)).status, 200);
+  assert.equal((await call(renewed.refresh_token)).status, 401, 'a refresh token is not an access credential');
+  await db.query("update oauth_tokens set expires_at = now() - interval '1 minute' where token_hash=$1", [crypto.createHash('sha256').update(oldAccess).digest('hex')]);
+  assert.equal((await call(oldAccess)).status, 401, 'access tokens expire');
+
+  // The person sees the connection in Settings and can end it there.
+  const connections = (await api('/api/settings')).json.connections;
+  assert.equal(connections.length, 1);
+  assert.equal(connections[0].client_name, 'Claude');
+  assert.equal(connections[0].redirect_host, 'claude.ai');
+  assert.equal((await api(`/api/oauth/connections/${connections[0].id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await call(renewed.access_token)).status, 401);
+  assert.equal((await (await fetch(`${base}/token`, form({ grant_type: 'refresh_token', refresh_token: renewed.refresh_token, client_id: store.client.client_id }))).json()).error, 'invalid_grant');
+
+  // Declining sends the app a clear refusal; an address the app never registered is rejected outright.
+  const again = new URL(store.authUrl!);
+  const second = await fetch(again, { redirect: 'manual' });
+  const secondId = /request=([A-Za-z0-9_-]+)$/.exec(second.headers.get('location') ?? '')![1];
+  const denied = new URL((await api(`/api/oauth/requests/${secondId}/deny`, { method: 'POST', body: {} })).json.redirect);
+  assert.equal(denied.searchParams.get('error'), 'access_denied');
+  assert.equal(denied.searchParams.get('code'), null);
+  again.searchParams.set('redirect_uri', 'https://evil.example/cb');
+  assert.equal((await fetch(again, { redirect: 'manual' })).status, 400);
+  assert.equal((await api('/api/settings')).json.connections.length, 0);
+});

@@ -8,6 +8,7 @@ import { errorHandler } from './http';
 import { admin } from './routes/admin';
 import { pub } from './routes/public';
 import { docs, mcp, v1 } from './routes/agent';
+import { oauthEndpoints } from './oauth';
 
 export function createApp() {
   const app = express();
@@ -37,6 +38,7 @@ export function createApp() {
     }
   });
 
+  app.use(oauthEndpoints);
   app.use(docs);
   app.use(mcp);
 
@@ -59,7 +61,7 @@ export function createApp() {
         if (file.includes(`${path.sep}assets${path.sep}`)) res.set('cache-control', 'public, max-age=31536000, immutable');
       },
     }));
-    app.get(/^(?!\/(api|mcp)(\/|$)).*/, (_req, res) => {
+    app.get(/^(?!\/(api|mcp|token|register|revoke)(\/|$)).*/, (_req, res) => {
       res.set('cache-control', 'no-cache').sendFile(path.join(dist, 'index.html'));
     });
   }

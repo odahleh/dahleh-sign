@@ -35,6 +35,45 @@ create table if not exists api_keys (
   created_at timestamptz not null default now(),
   last_used_at timestamptz
 );
+create table if not exists oauth_clients (
+  id text primary key,
+  name text not null default '',
+  data text not null,
+  created_at timestamptz not null default now()
+);
+create table if not exists oauth_requests (
+  id text primary key,
+  client_id text not null references oauth_clients(id) on delete cascade,
+  redirect_uri text not null,
+  code_challenge text not null,
+  state text,
+  expires_at timestamptz not null
+);
+create table if not exists oauth_grants (
+  id text primary key,
+  client_id text not null references oauth_clients(id) on delete cascade,
+  user_id text not null references users(id) on delete cascade,
+  client_name text not null default '',
+  redirect_host text not null default '',
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  unique (client_id, user_id)
+);
+create table if not exists oauth_codes (
+  code_hash text primary key,
+  grant_id text not null references oauth_grants(id) on delete cascade,
+  client_id text not null,
+  redirect_uri text not null,
+  code_challenge text not null,
+  expires_at timestamptz not null
+);
+create table if not exists oauth_tokens (
+  token_hash text primary key,
+  grant_id text not null references oauth_grants(id) on delete cascade,
+  kind text not null,
+  expires_at timestamptz not null
+);
+create index if not exists oauth_tokens_grant on oauth_tokens(grant_id);
 create table if not exists settings (
   key text primary key,
   value jsonb not null

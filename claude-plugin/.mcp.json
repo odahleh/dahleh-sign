@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dahleh-sign": {
+      "type": "http",
+      "url": "https://dahleh-sign-production.up.railway.app/mcp"
+    }
+  }
+}
