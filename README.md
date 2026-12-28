@@ -68,7 +68,9 @@ device-key signature on a secure page. Railway, Render and the compose file belo
    builds the `Dockerfile`; `railway.json` sets the health check and restart policy.
 3. In the same project choose **Create > Database > PostgreSQL**.
 4. Open the app service, go to **Variables**, and add:
-   - `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`
+   - `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`. The word before the dot must be the
+     exact name of the database service as shown in the project (`Postgres` by default); with any
+     other name the value resolves to nothing and the app will not start.
    - `APP_SECRET` with a long random string (`openssl rand -hex 32`)
 5. Under **Settings > Networking** choose **Generate Domain**. You get a free address ending in
    `.up.railway.app` with HTTPS, and signing links use it automatically.

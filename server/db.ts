@@ -194,7 +194,7 @@ export async function initDb(opts: { memory?: boolean } = {}): Promise<Db> {
     // A hosted container without a mounted disk loses its files on every deploy. Refuse to keep documents there.
     const railwayNoDisk = !!process.env.RAILWAY_PROJECT_ID && !process.env.RAILWAY_VOLUME_MOUNT_PATH;
     if (!opts.memory && railwayNoDisk) {
-      throw new Error('DATABASE_URL is not set. On Railway add a PostgreSQL database to the project and set the variable DATABASE_URL to ${{Postgres.DATABASE_URL}} on this service.');
+      throw new Error('DATABASE_URL is not set. On Railway add a PostgreSQL database to the project and set the variable DATABASE_URL on this service to ${{NAME.DATABASE_URL}}, where NAME is the name of the database service.');
     }
     const dir = opts.memory ? undefined : path.join(config.dataDir, 'pg');
     db = await openEmbedded(dir);
