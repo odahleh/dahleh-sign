@@ -1,0 +1,83 @@
+import type en from './en';
+
+// Server-rendered Arabic avoids diacritics (tashkeel): the PDF renderer does not position marks.
+const ar: Record<keyof typeof en, string> = {
+  'msg.invite': 'مرحبا {name}، أرسل إليك {sender} المستند "{document}" للتوقيع. للمراجعة والتوقيع: {link}',
+  'msg.invite_noname': 'مرحبا، أرسل إليك {sender} المستند "{document}" للتوقيع. للمراجعة والتوقيع: {link}',
+  'msg.reminder': 'تذكير: المستند "{document}" ما زال بانتظار توقيعك. {link}',
+  'msg.share_template': 'يطلب منك {sender} تعبئة المستند "{document}" وتوقيعه: {link}',
+
+  'email.invite_subject': 'أرسل إليك {sender} مستندا للتوقيع: {document}',
+  'email.invite_body': 'أرسل إليك {sender} المستند "{document}" للمراجعة والتوقيع الإلكتروني.',
+  'email.button': 'مراجعة وتوقيع',
+  'email.link_hint': 'إذا لم يعمل الزر، انسخ هذا الرابط إلى المتصفح:',
+  'email.otp_subject': 'رمز التحقق الخاص بك: {code}',
+  'email.otp_body': 'استخدم هذا الرمز لفتح المستند "{document}". تنتهي صلاحيته خلال 10 دقائق.',
+  'email.completed_subject': 'تم التوقيع: {document}',
+  'email.completed_body': 'وقع جميع الأطراف على "{document}". النسخة الموقعة مرفقة مع شهادة التوقيع.',
+  'email.declined_subject': 'رفض {name} التوقيع على {document}',
+  'email.declined_body': 'رفض {name} التوقيع على "{document}". السبب: {reason}',
+  'email.greeting': 'مرحبا {name}،',
+  'email.greeting_noname': 'مرحبا،',
+  'email.footer': 'أرسل بواسطة {org} باستخدام التوقيع الإلكتروني الآمن.',
+
+  'channel.whatsapp': 'واتساب',
+  'channel.link': 'رابط',
+  'channel.email': 'البريد الإلكتروني',
+  'channel.sms': 'رسالة نصية',
+  'channel.api': 'API',
+  'channel.public_link': 'رابط عام',
+
+  'auth.none': 'رابط توقيع شخصي',
+  'auth.access_code': 'رابط شخصي ورمز دخول',
+  'auth.email_otp': 'رابط شخصي ورمز لمرة واحدة عبر البريد الإلكتروني',
+
+  'event.created': 'أرسل المستند للتوقيع بواسطة {name}',
+  'event.sent': 'تمت مشاركة رابط التوقيع مع {name} عبر {channel}',
+  'event.opened': 'فتح {name} المستند',
+  'event.otp_sent': 'أرسل رمز لمرة واحدة إلى {name} عبر البريد الإلكتروني',
+  'event.verified': 'اجتاز {name} التحقق من الهوية',
+  'event.failed_code': 'أدخل رمز خاطئ للموقع {name}',
+  'event.completed': 'وافق {name} على التوقيع إلكترونيا ووقع المستند',
+  'event.declined': 'رفض {name} التوقيع: {reason}',
+  'event.sealed': 'وقع جميع الأطراف. ختم المستند بشهادة رقمية',
+  'event.voided': 'ألغي المستند بواسطة {name}',
+  'event.reminded': 'أرسل تذكير إلى {name} عبر {channel}',
+
+  'audit.title': 'شهادة التوقيع',
+  'audit.subtitle': 'سجل إجراءات التوقيع الإلكتروني',
+  'audit.document': 'المستند',
+  'audit.doc_name': 'الاسم',
+  'audit.doc_id': 'رقم المستند',
+  'audit.doc_hash': 'SHA-256 للملف الأصلي',
+  'audit.created': 'تاريخ الإرسال',
+  'audit.completed': 'تاريخ الاكتمال',
+  'audit.sent_by': 'المرسل',
+  'audit.signers': 'الموقعون',
+  'audit.phone': 'الهاتف',
+  'audit.email': 'البريد الإلكتروني',
+  'audit.id_number': 'رقم الهوية',
+  'audit.identity_check': 'طريقة التحقق',
+  'audit.sent_via': 'أرسل الرابط عبر',
+  'audit.viewed': 'تاريخ الفتح',
+  'audit.consent': 'تاريخ الموافقة',
+  'audit.signed': 'تاريخ التوقيع',
+  'audit.ip': 'عنوان IP',
+  'audit.device': 'الجهاز',
+  'audit.signature_key': 'مفتاح التوقيع',
+  'audit.events': 'سجل الأحداث',
+  'audit.legal_title': 'بيان',
+  'audit.legal':
+    'تم توقيع هذا المستند بتوقيع إلكتروني وفق المعنى المحدد في قانون التوقيع الإلكتروني لسنة 2001. ' +
+    'تلقى كل موقع رابط توقيع شخصيا، واطلع على المستند ووافق صراحة على توقيعه إلكترونيا. ' +
+    'توثق التفاصيل أعلاه طريقة التحقق من هوية كل موقع وتوقيت كل إجراء. ' +
+    'بعد التوقيع الأخير ختم المستند بشهادة رقمية، بحيث يمكن اكتشاف أي تغيير لاحق في الملف.',
+  'audit.verify': 'للتحقق من صحة هذا الملف، امسح الرمز أو افتح {url}',
+  'audit.page': 'صفحة {n} من {total}',
+  'sigpage.title': 'التوقيعات',
+  'sigpage.intro': 'بالتوقيع أدناه يؤكد كل طرف أنه قرأ هذا المستند ويوافق على ما ورد فيه.',
+  'sigpage.signature': 'التوقيع',
+  'sigpage.date': 'التاريخ',
+  'audit.seal_reason': 'اكتمل المستند وتم ختمه',
+};
+export default ar;

@@ -1,0 +1,36 @@
+# Render blueprint: one web service (built from the Dockerfile) and one managed Postgres database.
+# In the Render dashboard choose New > Blueprint and pick this repository.
+#
+# Paid plans on purpose: a free web service sleeps when idle (signers would wait for it to wake up)
+# and a free database is deleted after a trial period.
+databases:
+  - name: dahleh-sign-db
+    databaseName: dahleh_sign
+    user: dahleh_sign
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: dahleh-sign
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt # keep the same region as the database; it cannot be changed later
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dahleh-sign-db
+          property: connectionString
+      # Encrypts the document-seal key and mail password in the database. Generated once; do not change it.
+      - key: APP_SECRET
+        generateValue: true
+      # Signing links use the service's own onrender.com address automatically.
+      # Set BASE_URL here after adding a custom domain, e.g. https://sign.example.com
+      # Optional mail settings (can also be entered in the app under Settings > Email):
+      # - key: SMTP_URL
+      #   sync: false
+      # - key: SMTP_FROM
+      #   sync: false
