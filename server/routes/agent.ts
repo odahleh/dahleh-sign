@@ -98,7 +98,9 @@ async function handleRpc(msg: any, user: User, req: Request): Promise<object | n
       return reply({
         tools: tools.map((t) => ({
           name: t.name, title: t.title, description: t.description, inputSchema: toolSchema(t.schema),
-          annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: t.name === 'void_document', openWorldHint: false },
+          // Connector directories expect every tool to be marked either read-only or as one that changes things,
+          // so apps know when to ask the person first. Sending a document reaches people outside the account.
+          annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: !t.readOnly, openWorldHint: !t.readOnly },
         })),
       });
     case 'tools/call': {

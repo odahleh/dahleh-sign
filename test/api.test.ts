@@ -534,7 +534,14 @@ test('an app connects by sign-in (OAuth) instead of an API key', async () => {
   // Connected: the app acts as the person who approved it.
   const client = new Client({ name: 'test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { authProvider }));
-  assert.ok((await client.listTools()).tools.some((t) => t.name === 'send_document_for_signature'));
+  const offered = (await client.listTools()).tools;
+  assert.ok(offered.some((t) => t.name === 'send_document_for_signature'));
+  for (const t of offered) {
+    assert.ok(t.title && t.name.length <= 64, t.name);
+    assert.ok(t.annotations?.readOnlyHint === true || t.annotations?.destructiveHint === true, `${t.name} is marked read-only or as changing things`);
+    assert.notEqual(t.annotations?.readOnlyHint, t.annotations?.destructiveHint, t.name);
+  }
+  assert.deepEqual(offered.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort(), ['get_document', 'list_documents', 'list_templates']);
   const listed: any = await client.callTool({ name: 'list_documents', arguments: { limit: 1 } });
   assert.ok(!listed.isError, JSON.stringify(listed.content));
   await client.close();
