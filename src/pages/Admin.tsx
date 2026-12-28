@@ -95,6 +95,7 @@ function AuthScreen({ mode }: { mode: 'setup' | 'login' }) {
             </>
           )}
         </div>
+        <p className="mt-6 text-center text-[13px]"><a href="/privacy" className="text-muted underline-offset-2 hover:text-ink hover:underline">{t('privacy.link')}</a></p>
       </main>
     </div>
   );

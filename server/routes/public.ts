@@ -295,6 +295,12 @@ pub.post('/verify', async (req, res) => {
   res.json({ match: false });
 });
 
+/** What the public pages (privacy policy, footers) need to know about the organisation. */
+pub.get('/site', async (_req, res) => {
+  const s = await getSettings();
+  res.json({ org_name: s.org_name, default_locale: s.default_locale, contact_email: s.contact_email, privacy_text: s.privacy_text });
+});
+
 pub.get('/verify/:id', async (req, res) => {
   rateLimit(`verify:${clientIp(req)}`, 60, 15 * 60e3);
   const sub = (await db.query("select id, name, completed_at from submissions where id=$1 and status='completed'", [req.params.id]))[0];

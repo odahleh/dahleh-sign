@@ -140,3 +140,48 @@ export function Verify() {
     </PublicShell>
   );
 }
+
+/** Public privacy policy. Shows the organisation's own text when one is saved, otherwise the built-in policy. */
+export function Privacy() {
+  const { t, setLocale } = useI18n();
+  const [site, setSite] = useState<{ org_name: string; default_locale: 'en' | 'he' | 'ar'; contact_email: string; privacy_text: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    api.get('/site').then((x) => { setSite(x); if (!localStorage.getItem('dahleh-sign.locale')) setLocale(x.default_locale, false); }, () => setFailed(true));
+  }, [setLocale]);
+  useEffect(() => { if (site) document.title = `${t('privacy.title')} · ${site.org_name}`; }, [site, t]);
+
+  if (failed) return <PublicShell><Notice icon={<ShieldAlert className="size-7" />} title={t('err.generic')} /></PublicShell>;
+  if (!site) return <PublicShell><PageLoader /></PublicShell>;
+
+  const org = site.org_name;
+  const contact = site.contact_email
+    ? <a className="ltr font-medium text-accent hover:underline" href={`mailto:${site.contact_email}`}>{site.contact_email}</a>
+    : null;
+  return (
+    <PublicShell org={org} wide>
+      <main className="mx-auto w-full max-w-3xl px-4 py-8" data-testid="privacy-page">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('privacy.title')}</h1>
+        <p className="mt-1 text-muted" dir="auto">{org}</p>
+        {site.privacy_text ? (
+          <div className="card mt-6 whitespace-pre-wrap p-6 leading-relaxed" dir="auto">{site.privacy_text}</div>
+        ) : (
+          <div className="card mt-6 space-y-6 p-6 leading-relaxed">
+            <p>{t('privacy.intro', { org })}</p>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <section key={n}>
+                <h2 className="font-semibold">{t(`privacy.s${n}_title`)}</h2>
+                <p className="mt-1.5 whitespace-pre-line text-ink-2">{t(`privacy.s${n}_text`, { org })}</p>
+              </section>
+            ))}
+          </div>
+        )}
+        <div className="card mt-4 p-6">
+          <h2 className="font-semibold">{t('privacy.contact_title')}</h2>
+          <p className="mt-1.5 text-ink-2">{contact ? <>{t('privacy.contact_email', { org })} {contact}</> : t('privacy.contact_none', { org })}</p>
+        </div>
+      </main>
+    </PublicShell>
+  );
+}

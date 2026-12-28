@@ -9,6 +9,10 @@ export interface Settings {
   country_code: string;
   timezone: string;
   webhook_url: string;
+  /** Address shown on the public privacy policy page for questions and requests. */
+  contact_email: string;
+  /** Optional text that replaces the built-in privacy policy. */
+  privacy_text: string;
   smtp: SmtpSettings | null;
 }
 
@@ -18,6 +22,8 @@ const DEFAULTS: Settings = {
   country_code: '972',
   timezone: 'Asia/Jerusalem',
   webhook_url: '',
+  contact_email: '',
+  privacy_text: '',
   smtp: null,
 };
 

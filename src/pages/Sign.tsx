@@ -39,8 +39,14 @@ export function PublicShell({ org, children, wide }: { org?: string; children: R
         </div>
       </header>
       {children}
+      <PrivacyLink className="mt-auto pb-6 pt-8" />
     </div>
   );
+}
+
+export function PrivacyLink({ className }: { className?: string }) {
+  const { t } = useI18n();
+  return <p className={cx('text-center text-[13px]', className)}><a href="/privacy" className="text-muted underline-offset-2 hover:text-ink hover:underline">{t('privacy.link')}</a></p>;
 }
 
 export function Notice({ icon, tone = 'neutral', title, text, children }: { icon: ReactNode; tone?: 'neutral' | 'ok' | 'danger' | 'warn'; title: string; text?: string; children?: ReactNode }) {
@@ -360,6 +366,7 @@ function Signing({ slug, view, headers, onDone }: { slug: string; view: SignView
         <p className="hint mx-auto mt-5 flex max-w-md items-start justify-center gap-1.5 text-center">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />{t('sign.secure_note')}
         </p>
+        <PrivacyLink className="mt-3" />
       </main>
 
       <input ref={photoInput} type="file" accept="image/*" className="sr-only" onChange={async (e) => {

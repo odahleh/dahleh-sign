@@ -9,6 +9,7 @@ import { Page, PageHeader } from './Admin';
 
 interface SettingsData {
   org_name: string; default_locale: Locale; country_code: string; timezone: string; webhook_url: string; webhook_secret: string;
+  contact_email: string; privacy_text: string;
   smtp: { host: string; port: number; secure: boolean; user: string; from: string; has_pass: boolean } | null;
   email_enabled: boolean; email_from_env: boolean; base_url: string; base_url_configured: boolean; secrets_encrypted: boolean;
   seal: { subject: string; issuer: string; self_signed: boolean; not_before: string; not_after: string; fingerprint_sha256: string; source: string };
@@ -51,6 +52,7 @@ export default function SettingsPage() {
   const [general, setGeneral] = useState({ org_name: '', default_locale: 'en' as Locale, country_code: '972', timezone: 'Asia/Jerusalem' });
   const [smtp, setSmtp] = useState({ host: '', port: 587, secure: false, user: '', pass: '', from: '' });
   const [webhook, setWebhook] = useState('');
+  const [privacy, setPrivacy] = useState({ contact_email: '', privacy_text: '' });
   const [testTo, setTestTo] = useState(session.user?.email ?? '');
   const [busy, setBusy] = useState('');
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!data) return;
     setGeneral({ org_name: data.org_name, default_locale: data.default_locale, country_code: data.country_code, timezone: data.timezone });
+    setPrivacy({ contact_email: data.contact_email, privacy_text: data.privacy_text });
     setSmtp({ host: data.smtp?.host ?? '', port: data.smtp?.port ?? 587, secure: data.smtp?.secure ?? false, user: data.smtp?.user ?? '', pass: '', from: data.smtp?.from ?? '' });
     setWebhook(data.webhook_url);
   }, [data]);
@@ -111,6 +114,24 @@ export default function SettingsPage() {
                 <input className="field-input ltr" required value={general.timezone} onChange={(e) => setGeneral({ ...general, timezone: e.target.value })} />
               </FormField>
               <div className="sm:col-span-2"><Button type="submit" variant="primary" loading={busy === 'general'}>{t('common.save')}</Button></div>
+            </form>
+          </Section>
+          <Section title={t('settings.privacy_title')} text={t('settings.privacy_text')}>
+            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveSettings('privacy', privacy); }}>
+              <div>
+                <div className="label">{t('settings.privacy_url')}</div>
+                <div className="flex gap-2">
+                  <input readOnly className="field-input ltr mono" value={`${data.base_url}/privacy`} onFocus={(e) => e.target.select()} data-testid="privacy-url" />
+                  <Button type="button" icon={<Copy className="size-4" />} onClick={() => copy(`${data.base_url}/privacy`)}>{t('common.copy')}</Button>
+                </div>
+              </div>
+              <FormField label={t('settings.contact_email')} hint={t('settings.contact_email_hint')}>
+                <input className="field-input ltr" type="email" maxLength={200} value={privacy.contact_email} onChange={(e) => setPrivacy({ ...privacy, contact_email: e.target.value })} data-testid="contact-email" />
+              </FormField>
+              <FormField label={<>{t('settings.privacy_custom')} <span className="font-normal text-muted">· {t('common.optional')}</span></>} hint={t('settings.privacy_custom_hint')}>
+                <textarea className="field-input" rows={5} dir="auto" maxLength={30000} value={privacy.privacy_text} onChange={(e) => setPrivacy({ ...privacy, privacy_text: e.target.value })} />
+              </FormField>
+              <Button type="submit" variant="primary" loading={busy === 'privacy'}>{t('common.save')}</Button>
             </form>
           </Section>
           <Section title={t('settings.account')} text={session.user?.email}>

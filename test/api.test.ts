@@ -430,3 +430,25 @@ test('Google sign-in: only people with an account get in', async () => {
     config.googleClientId = ''; config.googleClientSecret = '';
   }
 });
+
+test('privacy policy: public page data and its settings', async () => {
+  const anonymous = await fetch(`${base}/api/site`);
+  assert.equal(anonymous.status, 200, 'readable without signing in');
+  const before = await anonymous.json();
+  assert.deepEqual(Object.keys(before).sort(), ['contact_email', 'default_locale', 'org_name', 'privacy_text'], 'nothing else is exposed');
+  assert.equal(before.org_name, 'Carmel Properties');
+  assert.equal(before.contact_email, '');
+
+  assert.equal((await api('/api/settings', { method: 'PUT', body: { contact_email: 'not-an-email' } })).status, 400);
+  const saved = (await api('/api/settings', { method: 'PUT', body: { contact_email: 'Privacy@Example.com', privacy_text: '  Our own policy.\nSecond line.  ' } })).json;
+  assert.equal(saved.contact_email, 'privacy@example.com');
+  const after = await (await fetch(`${base}/api/site`)).json();
+  assert.equal(after.contact_email, 'privacy@example.com');
+  assert.equal(after.privacy_text, 'Our own policy.\nSecond line.');
+
+  // The page itself is served to anyone, like every other page of the app.
+  const page = await fetch(`${base}/privacy`);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type') ?? '', /text\/html/);
+  await api('/api/settings', { method: 'PUT', body: { privacy_text: '' } });
+});

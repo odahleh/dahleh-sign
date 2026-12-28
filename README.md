@@ -132,10 +132,19 @@ Optional. Staff can sign in with their Google account instead of a password.
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server to the values Google shows, and
    redeploy. A **Continue with Google** button appears on the sign-in page.
 
+If Google asks for a privacy policy link, use `https://YOUR-DOMAIN/privacy` (see below).
+
 Who can sign in: only people who already have an account, matched by their Google email address.
 Add colleagues under **Settings > Team**; with Google sign-in on, their password can be left empty.
 The one exception is a brand-new installation, where the first account can be created with Google.
 If you change the site's address later, add the new redirect address in the Google console too.
+
+### Privacy policy page
+
+Every installation has a public privacy policy at `/privacy`, in English, Hebrew and Arabic, linked
+from the sign-in and signing pages. It describes what the software actually collects. Under
+**Settings > General > Privacy policy** you can add a contact email and, if you prefer, replace the
+built-in text with your own. The built-in text is a starting point, not legal advice.
 
 ## Connect an AI agent
 

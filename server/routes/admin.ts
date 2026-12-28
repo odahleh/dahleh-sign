@@ -453,6 +453,7 @@ async function settingsView(req: Request) {
   return {
     org_name: s.org_name, default_locale: s.default_locale, country_code: s.country_code, timezone: s.timezone,
     webhook_url: s.webhook_url, webhook_secret: await getOrCreateSecret('webhook'),
+    contact_email: s.contact_email, privacy_text: s.privacy_text,
     smtp: s.smtp ? { ...s.smtp, pass: '', has_pass: !!s.smtp.pass } : null,
     email_enabled: emailConfigured(s),
     email_from_env: !s.smtp?.host && !!config.smtpUrl,
@@ -477,6 +478,8 @@ admin.put('/settings', async (req, res) => {
     country_code: z.string().regex(/^\d{1,4}$/).optional(),
     timezone: z.string().max(60).refine((tz) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }, 'unknown timezone').optional(),
     webhook_url: z.union([z.literal(''), z.string().url().max(500)]).optional(),
+    contact_email: z.union([z.literal(''), email]).optional(),
+    privacy_text: z.string().trim().max(30000).optional(),
     smtp: z.object({
       host: z.string().trim().max(200), port: z.number().int().min(1).max(65535), secure: z.boolean(),
       user: z.string().trim().max(200), pass: z.string().max(500).optional(), from: z.string().trim().max(200),
