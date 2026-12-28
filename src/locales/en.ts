@@ -156,4 +156,12 @@ export default {
   'verify.choose': 'Choose the PDF to check', 'verify.another': 'Check another file', 'verify.privacy': 'The file stays on your device. Only its fingerprint is compared.',
   'verify.ok_title': 'Authentic', 'verify.ok_text': 'This file is identical to the document that was signed and sealed.',
   'verify.fail_title': 'No match', 'verify.fail_text': 'This file is not a document signed here, or it was changed after signing. Ask the sender for the original file.',
+
+  'auth.google': 'Continue with Google',
+  'auth.or': 'or',
+  'err.api.google_no_account': 'There is no account for this Google address. Ask an administrator to add you under Settings > Team.',
+  'err.api.google_unverified': 'Google has not verified this email address, so it cannot be used to sign in.',
+  'err.api.google_failed': 'Google sign-in did not complete. Please try again.',
+  'settings.no_password_hint': 'You sign in with Google. You can also set a password here.',
+  'settings.user_password_optional': 'Leave empty if this person will sign in with Google.',
 } as const;

@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNod
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { Copy, FilePlus2, FileSignature, FileText, Files, LayoutTemplate, Link2, LogOut, MoreHorizontal, Pencil, Search, Send, Settings as SettingsIcon, Trash2, Upload } from 'lucide-react';
 import type { Field, Role } from '../../shared/types';
-import { api, errorText } from '../api';
+import { ApiError, api, errorText } from '../api';
 import { useI18n } from '../i18n';
 import { SessionCtx, useSession, type Session } from '../session';
 import { Badge, Button, Empty, Field as FormField, LanguageSwitch, Logo, Modal, PageLoader, StatusBadge, cx, useCopy, useToast } from '../components/ui';
@@ -42,10 +42,17 @@ export default function Admin() {
 
 function AuthScreen({ mode }: { mode: 'setup' | 'login' }) {
   const { t, locale } = useI18n();
-  const { reload } = useSession();
+  const { reload, session } = useSession();
   const [form, setForm] = useState({ org_name: '', name: '', email: '', password: '' });
   const [busy, setBusy] = useState(false);
+  // A failed Google sign-in comes back as ?auth_error=<code>; show it once and tidy the address bar.
+  const [authError] = useState(() => {
+    const code = new URLSearchParams(window.location.search).get('auth_error');
+    if (code) window.history.replaceState(null, '', window.location.pathname);
+    return code && /^[a-z_]{1,40}$/.test(code) ? code : '';
+  });
   const [error, setError] = useState('');
+  const shownError = error || (authError ? errorText(new ApiError(400, authError, '', null), t) : '');
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function submit(e: React.FormEvent) {
@@ -75,12 +82,32 @@ function AuthScreen({ mode }: { mode: 'setup' | 'login' }) {
             <FormField label={t('auth.password')} hint={mode === 'setup' ? t('auth.password_hint') : undefined}>
               <input className="field-input ltr" type="password" required minLength={mode === 'setup' ? 8 : 1} value={form.password} onChange={set('password')} autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} name="password" />
             </FormField>
-            {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+            {shownError && <p className="text-sm text-danger" role="alert">{shownError}</p>}
             <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>{mode === 'setup' ? t('auth.create_account') : t('auth.sign_in')}</Button>
           </form>
+          {session.google_enabled && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-[13px] text-muted"><span className="h-px flex-1 bg-line" />{t('auth.or')}<span className="h-px flex-1 bg-line" /></div>
+              <a href="/api/auth/google" data-testid="google-sign-in"
+                className="flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-line-strong bg-white text-[15px] font-medium text-ink shadow-sm transition-colors hover:bg-canvas">
+                <GoogleIcon className="size-5" />{t('auth.google')}
+              </a>
+            </>
+          )}
         </div>
       </main>
     </div>
+  );
+}
+
+function GoogleIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }
 

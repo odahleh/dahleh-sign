@@ -24,4 +24,7 @@ export const config = {
   smtpUrl: env.SMTP_URL ?? '',
   smtpFrom: env.SMTP_FROM ?? '',
   maxUploadMb: Number(env.MAX_UPLOAD_MB ?? 25),
+  /** Optional Google sign-in for staff accounts (OAuth client of type "Web application"). */
+  googleClientId: env.GOOGLE_CLIENT_ID ?? '',
+  googleClientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
 };

@@ -16,7 +16,7 @@ declare global {
 const COOKIE = 'dahleh_sign_session';
 const SESSION_DAYS = 30;
 
-function readCookie(req: Request, name: string): string | undefined {
+export function readCookie(req: Request, name: string): string | undefined {
   const header = req.headers.cookie;
   if (!header) return undefined;
   for (const part of header.split(';')) {

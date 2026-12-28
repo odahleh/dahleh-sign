@@ -157,5 +157,13 @@ const he: Record<keyof typeof en, string> = {
   'verify.choose': 'בחירת קובץ ה-PDF לבדיקה', 'verify.another': 'בדיקת קובץ נוסף', 'verify.privacy': 'הקובץ נשאר במכשיר שלך. רק טביעת האצבע שלו נבדקת.',
   'verify.ok_title': 'המסמך אותנטי', 'verify.ok_text': 'הקובץ זהה למסמך שנחתם ונחתם בחותם דיגיטלי.',
   'verify.fail_title': 'אין התאמה', 'verify.fail_text': 'הקובץ אינו מסמך שנחתם כאן, או שהוא שונה לאחר החתימה. יש לבקש מהשולח את הקובץ המקורי.',
+
+  'auth.google': 'המשך עם Google',
+  'auth.or': 'או',
+  'err.api.google_no_account': 'אין חשבון לכתובת Google הזו. יש לבקש ממנהל/ת המערכת להוסיף אותך תחת הגדרות > צוות.',
+  'err.api.google_unverified': 'Google לא אימתה את כתובת הדוא"ל הזו, ולכן אי אפשר להתחבר איתה.',
+  'err.api.google_failed': 'ההתחברות עם Google לא הושלמה. נסו שוב.',
+  'settings.no_password_hint': 'ההתחברות שלך היא עם Google. אפשר גם להגדיר כאן סיסמה.',
+  'settings.user_password_optional': 'אפשר להשאיר ריק אם המשתמש/ת יתחבר/ו עם Google.',
 };
 export default he;

@@ -157,5 +157,13 @@ const ar: Record<keyof typeof en, string> = {
   'verify.choose': 'اختر ملف PDF للفحص', 'verify.another': 'فحص ملف آخر', 'verify.privacy': 'يبقى الملف على جهازك. تقارن بصمته فقط.',
   'verify.ok_title': 'المستند أصلي', 'verify.ok_text': 'هذا الملف مطابق للمستند الذي تم توقيعه وختمه.',
   'verify.fail_title': 'لا يوجد تطابق', 'verify.fail_text': 'هذا الملف ليس مستندا موقعا هنا، أو أنه تغير بعد التوقيع. اطلب الملف الأصلي من المرسل.',
+
+  'auth.google': 'المتابعة عبر Google',
+  'auth.or': 'أو',
+  'err.api.google_no_account': 'لا يوجد حساب لعنوان Google هذا. اطلب من مدير النظام إضافتك من الإعدادات > الفريق.',
+  'err.api.google_unverified': 'لم تتحقق Google من هذا البريد الإلكتروني، لذلك لا يمكن استخدامه لتسجيل الدخول.',
+  'err.api.google_failed': 'لم يكتمل تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى.',
+  'settings.no_password_hint': 'تسجل الدخول عبر Google. يمكنك أيضا تعيين كلمة مرور هنا.',
+  'settings.user_password_optional': 'اتركه فارغا إذا كان هذا الشخص سيسجل الدخول عبر Google.',
 };
 export default ar;

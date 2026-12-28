@@ -114,8 +114,10 @@ export default function SettingsPage() {
             </form>
           </Section>
           <Section title={t('settings.account')} text={session.user?.email}>
-            <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void run('pw', async () => { await api.put('/me', pw); setPw({ current_password: '', new_password: '' }); }); }}>
-              <FormField label={t('settings.current_password')}><input className="field-input ltr" type="password" required autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></FormField>
+            <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void run('pw', async () => { await api.put('/me', pw); setPw({ current_password: '', new_password: '' }); await reload(); }); }}>
+              {session.user?.has_password === false
+                ? <p className="hint self-center">{t('settings.no_password_hint')}</p>
+                : <FormField label={t('settings.current_password')}><input className="field-input ltr" type="password" required autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></FormField>}
               <FormField label={t('settings.new_password')} hint={t('auth.password_hint')}><input className="field-input ltr" type="password" required minLength={8} autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></FormField>
               <div className="sm:col-span-2"><Button type="submit" loading={busy === 'pw'}>{t('settings.change_password')}</Button></div>
             </form>
@@ -242,7 +244,7 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <FormField label={t('send.full_name')}><input className="field-input" dir="auto" value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} /></FormField>
             <FormField label={t('common.email')}><input className="field-input ltr" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} /></FormField>
-            <FormField label={t('auth.password')} hint={t('auth.password_hint')}><input className="field-input ltr" type="password" autoComplete="new-password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></FormField>
+            <FormField label={session.google_enabled ? <>{t('auth.password')} <span className="font-normal text-muted">· {t('common.optional')}</span></> : t('auth.password')} hint={session.google_enabled ? t('settings.user_password_optional') : t('auth.password_hint')}><input className="field-input ltr" type="password" autoComplete="new-password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></FormField>
           </div>
         </Modal>
       )}

@@ -49,6 +49,7 @@ in an embedded Postgres under `./data`.
 | `DATABASE_URL` | Postgres connection string. Empty means the embedded database under `DATA_DIR`. |
 | `DATABASE_SSL` | `true` when the database requires TLS, `no-verify` for a self-signed certificate. |
 | `SMTP_URL`, `SMTP_FROM` | Optional outgoing mail, e.g. `smtps://user:pass@smtp.example.com:465`. Can also be set in the app under Settings > Email. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in for staff accounts. See below. |
 | `TRUST_PROXY` | Number of reverse proxies in front of the app. Defaults to 1 in production. |
 | `MAX_UPLOAD_MB` | Largest upload. Default 25. |
 | `PORT`, `DATA_DIR` | Listening port (default 3000) and embedded-database folder. |
@@ -116,6 +117,25 @@ the server details under **Settings > Email** and use the test button there, or 
 `SMTP_FROM`. With email configured the app can send invitations, one-time codes, and the signed PDF to
 every party when a document completes. For good deliverability, send from a domain with SPF and DKIM
 records set up at your mail provider.
+
+### Sign in with Google
+
+Optional. Staff can sign in with their Google account instead of a password.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/) create or pick a project, then
+   open **APIs & Services > OAuth consent screen** and fill in the app name and your email. Choose
+   **External** unless everyone is in one Google Workspace, and publish the app (or add your team as
+   test users). Only the basic scopes are used (email, profile, openid), so no Google review is needed.
+2. Open **APIs & Services > Credentials > Create credentials > OAuth client ID**, type
+   **Web application**, and add this under **Authorized redirect URIs**:
+   `https://YOUR-DOMAIN/api/auth/google/callback`
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server to the values Google shows, and
+   redeploy. A **Continue with Google** button appears on the sign-in page.
+
+Who can sign in: only people who already have an account, matched by their Google email address.
+Add colleagues under **Settings > Team**; with Google sign-in on, their password can be left empty.
+The one exception is a brand-new installation, where the first account can be created with Google.
+If you change the site's address later, add the new redirect address in the Google console too.
 
 ## Connect an AI agent
 

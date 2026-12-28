@@ -5,8 +5,9 @@ import { FIELD_TYPES, LOCALES, type Field, type Role } from '../../shared/types'
 import { isValidEmail } from '../../shared/util';
 import { config } from '../config';
 import { db, getBlob, j, putBlob, randomId } from '../db';
-import { hashPassword, randomToken, sha256Hex, verifyPassword } from '../crypto';
-import { endSession, requireAuth, startSession } from '../auth';
+import { hashPassword, randomToken, safeEqual, sha256Hex, verifyPassword } from '../crypto';
+import { endSession, readCookie, requireAuth, startSession } from '../auth';
+import { google, googleAuthUrl, googleEnabled } from '../google';
 import { HttpError, bad, baseUrlOf, clientIp, notFound, parse, rateLimit } from '../http';
 import { PdfError, imageToPdf, normalizePdf } from '../pdf/render';
 import { getSealInfo, regenerateSeal, uploadSeal } from '../pdf/seal';
@@ -34,7 +35,8 @@ admin.get('/bootstrap', async (req, res) => {
   const settings = await getSettings();
   res.json({
     needs_setup: (await userCount()) === 0,
-    user: req.user ?? null,
+    user: req.user ? { ...req.user, has_password: (await db.query('select password_hash from users where id=$1', [req.user.id]))[0]?.password_hash !== '' } : null,
+    google_enabled: googleEnabled(),
     org_name: settings.org_name,
     default_locale: settings.default_locale,
     country_code: settings.country_code,
@@ -67,6 +69,51 @@ admin.post('/login', async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Google sign-in ----------
+// Only people who already have an account can sign in this way, matched by their verified Google
+// address. The single exception is the very first account, which can also be created with Google.
+
+const OAUTH_COOKIE = 'dahleh_sign_oauth';
+const oauthCookie = (req: Request) => ({ httpOnly: true, sameSite: 'lax' as const, secure: req.secure || (config.production && req.protocol === 'https'), path: '/api/auth' });
+const googleRedirectUri = (req: Request) => `${baseUrlOf(req)}/api/auth/google/callback`;
+
+admin.get('/auth/google', (req, res) => {
+  if (!googleEnabled()) throw notFound();
+  rateLimit(`google:${clientIp(req)}`, 30, 15 * 60e3);
+  const state = randomToken(18), nonce = randomToken(18);
+  res.cookie(OAUTH_COOKIE, `${state}.${nonce}`, { ...oauthCookie(req), maxAge: 10 * 60e3 });
+  res.redirect(googleAuthUrl(googleRedirectUri(req), state, nonce));
+});
+
+admin.get('/auth/google/callback', async (req, res) => {
+  if (!googleEnabled()) throw notFound();
+  const fail = (code: string) => res.redirect(`/?auth_error=${code}`);
+  const [state, nonce] = (readCookie(req, OAUTH_COOKIE) ?? '').split('.');
+  res.clearCookie(OAUTH_COOKIE, oauthCookie(req));
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  // The state value ties this response to the browser that started the sign-in.
+  if (!state || !nonce || typeof req.query.state !== 'string' || !safeEqual(req.query.state, state) || !code) return fail('google_failed');
+  let profile;
+  try { profile = await google.exchange(code, googleRedirectUri(req), nonce); } catch (err) {
+    console.warn('[auth]', (err as Error).message);
+    return fail('google_failed');
+  }
+  if (!profile.email || !profile.email_verified || !isValidEmail(profile.email)) return fail('google_unverified');
+  let userId: string | undefined = (await db.query('select id from users where email=$1', [profile.email]))[0]?.id;
+  if (!userId) {
+    const id = randomId();
+    const created = await db.tx(async (q) => {
+      if ((await q.query('select count(*)::int as n from users'))[0].n > 0) return false;
+      await q.query("insert into users (id, email, name, password_hash) values ($1,$2,$3,'')", [id, profile.email, profile.name.slice(0, 120) || profile.email]);
+      return true;
+    });
+    if (!created) return fail('google_no_account');
+    userId = id;
+  }
+  await startSession(req, res, userId);
+  res.redirect('/');
+});
+
 admin.post('/logout', async (req, res) => {
   await endSession(req, res);
   res.json({ ok: true });
@@ -78,7 +125,8 @@ admin.put('/me', async (req, res) => {
   const body = parse(z.object({ name: z.string().trim().min(1).max(120).optional(), current_password: z.string().optional(), new_password: password.optional() }), req.body);
   if (body.new_password) {
     const row = (await db.query('select password_hash from users where id=$1', [req.user!.id]))[0];
-    if (!verifyPassword(body.current_password ?? '', row.password_hash)) throw bad('bad_credentials');
+    // An account created through Google has no password yet and may set one without a current password.
+    if (row.password_hash !== '' && !verifyPassword(body.current_password ?? '', row.password_hash)) throw bad('bad_credentials');
     await db.query('update users set password_hash=$1 where id=$2', [hashPassword(body.new_password), req.user!.id]);
   }
   if (body.name) await db.query('update users set name=$1 where id=$2', [body.name, req.user!.id]);
@@ -481,9 +529,11 @@ admin.delete('/api-keys/:id', async (req, res) => {
 
 admin.post('/users', async (req, res) => {
   adminOnly(req);
-  const body = parse(z.object({ name: z.string().trim().min(1).max(120), email, password }), req.body);
+  // The password may be left out when Google sign-in is on: the person then signs in with Google only.
+  const body = parse(z.object({ name: z.string().trim().min(1).max(120), email, password: z.preprocess((v) => (v === '' ? undefined : v), password.optional()) }), req.body);
+  if (!body.password && !googleEnabled()) throw bad('invalid_input', 'password is required');
   if ((await db.query('select 1 from users where email=$1', [body.email])).length) throw bad('email_taken', 'A user with this email already exists');
-  await db.query('insert into users (id, email, name, password_hash) values ($1,$2,$3,$4)', [randomId(), body.email, body.name, hashPassword(body.password)]);
+  await db.query('insert into users (id, email, name, password_hash) values ($1,$2,$3,$4)', [randomId(), body.email, body.name, body.password ? hashPassword(body.password) : '']);
   res.status(201).json(await settingsView(req));
 });
 

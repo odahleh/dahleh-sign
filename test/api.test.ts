@@ -49,12 +49,12 @@ test('utilities', () => {
 test('first-run setup, login and CSRF protection', async () => {
   assert.equal((await api('/api/bootstrap')).json.needs_setup, true);
   assert.equal((await api('/api/templates')).status, 401);
-  const setup = await api('/api/setup', { body: { name: 'Omar', email: 'Owner@Example.com', password: 'correct horse', org_name: 'Dahleh Properties', locale: 'he' } });
+  const setup = await api('/api/setup', { body: { name: 'Site Owner', email: 'Owner@Example.com', password: 'correct horse', org_name: 'Carmel Properties', locale: 'he' } });
   assert.equal(setup.status, 200);
   assert.equal((await api('/api/setup', { body: { name: 'X', email: 'x@example.com', password: 'password1', org_name: 'X' } })).status, 409);
   const boot = (await api('/api/bootstrap')).json;
   assert.equal(boot.user.email, 'owner@example.com');
-  assert.equal(boot.org_name, 'Dahleh Properties');
+  assert.equal(boot.org_name, 'Carmel Properties');
   // A cross-site form post cannot add the custom header.
   const noHeader = await fetch(base + '/api/api-keys', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{"name":"x"}' });
   assert.equal(noHeader.status, 403);
@@ -101,7 +101,7 @@ test('two-party sequential signing with access code, then sealed PDF and verific
       template_id: templateId, signing_order: 'sequential', locale: 'he',
       signers: [
         { role_id: 'r1', name: 'דוד כהן', phone: '054-1234567', locale: 'he', auth_method: 'access_code', access_code: '4321', require_id: true },
-        { role_id: 'r2', name: 'Omar Dahleh', email: 'omar@example.com', locale: 'ar' },
+        { role_id: 'r2', name: 'Sami Haddad', email: 'sami@example.com', locale: 'ar' },
       ],
     },
   });
@@ -109,8 +109,8 @@ test('two-party sequential signing with access code, then sealed PDF and verific
   const sub = created.json;
   const [s1, s2] = sub.submitters;
   assert.match(s1.share.whatsapp_url, /^https:\/\/wa\.me\/972541234567\?text=/);
-  assert.match(decodeURIComponent(s1.share.whatsapp_url), /שלום דוד כהן, Dahleh Properties שלח\/ה אליך את "הסכם שכירות" לחתימה/);
-  assert.match(s2.share.message, /مرحبا Omar Dahleh/);
+  assert.match(decodeURIComponent(s1.share.whatsapp_url), /שלום דוד כהן, Carmel Properties שלח\/ה אליך את "הסכם שכירות" לחתימה/);
+  assert.match(s2.share.message, /مرحبا Sami Haddad/);
   assert.match(s2.share.whatsapp_url, /^https:\/\/wa\.me\/\?text=/, 'without a phone the sender picks the chat');
   const slug1 = s1.share.link.split('/s/')[1], slug2 = s2.share.link.split('/s/')[1];
 
@@ -163,7 +163,7 @@ test('two-party sequential signing with access code, then sealed PDF and verific
 
   // The second signer was emailed automatically when their turn came.
   await new Promise((r) => setTimeout(r, 150));
-  assert.ok(mails.some((m) => m.to === 'omar@example.com' && m.locale === 'ar' && m.button.url.endsWith(slug2)));
+  assert.ok(mails.some((m) => m.to === 'sami@example.com' && m.locale === 'ar' && m.button.url.endsWith(slug2)));
 
   view = (await sign(slug2)).json;
   assert.equal(view.state, 'ready');
@@ -189,7 +189,7 @@ test('two-party sequential signing with access code, then sealed PDF and verific
   assert.notEqual(verified.document.signers[0].name, 'דוד כהן', 'names are masked on the public page');
   const changed = Buffer.from(final.buffer); changed[changed.length - 20] ^= 1;
   assert.equal((await api('/api/verify', { body: { sha256: crypto.createHash('sha256').update(changed).digest('hex') } })).json.match, false);
-  assert.ok(mails.some((m) => m.attachments?.length && m.to === 'omar@example.com'), 'completed copy is emailed');
+  assert.ok(mails.some((m) => m.attachments?.length && m.to === 'sami@example.com'), 'completed copy is emailed');
 });
 
 test('decline, void, expiry and lock-out', async () => {
@@ -354,7 +354,79 @@ test('settings: secrets are not echoed, certificate info is available', async ()
   assert.equal(s.smtp.pass, '');
   assert.equal(s.smtp.has_pass, true);
   assert.equal(s.seal.self_signed, true);
-  assert.match(s.seal.subject, /Dahleh Properties Document Seal/);
+  assert.match(s.seal.subject, /Carmel Properties Document Seal/);
   const kept = (await api('/api/settings', { method: 'PUT', body: { smtp: { host: 'smtp.example.com', port: 465, secure: true, user: 'u', from: 'sign@example.com' } } })).json;
   assert.equal(kept.smtp.has_pass, true, 'empty password keeps the stored one');
+});
+
+test('Google sign-in: only people with an account get in', async () => {
+  const { config } = await import('../server/config');
+  const { google } = await import('../server/google');
+  const realExchange = google.exchange;
+  // Each request keeps its own cookie jar so the browser round trip can be followed step by step.
+  const get = (path: string, jar = '') => fetch(base + path, { redirect: 'manual', headers: jar ? { cookie: jar } : {} });
+  const jarOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !c.endsWith('=')).join('; ');
+
+  assert.equal((await get('/api/auth/google')).status, 404, 'off until a client id and secret are configured');
+  assert.equal((await api('/api/bootstrap')).json.google_enabled, false);
+  assert.equal((await api('/api/users', { body: { name: 'No Password', email: 'nopw@example.com' } })).status, 400, 'a password is required while Google sign-in is off');
+
+  config.googleClientId = 'client-id.apps.googleusercontent.com';
+  config.googleClientSecret = 'client-secret';
+  try {
+    assert.equal((await api('/api/bootstrap')).json.google_enabled, true);
+    const start = await get('/api/auth/google');
+    assert.equal(start.status, 302);
+    const to = new URL(start.headers.get('location')!);
+    assert.equal(to.origin + to.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
+    assert.equal(to.searchParams.get('client_id'), config.googleClientId);
+    assert.equal(to.searchParams.get('redirect_uri'), `${base}/api/auth/google/callback`);
+    assert.equal(to.searchParams.get('scope'), 'openid email profile');
+    const state = to.searchParams.get('state')!, nonce = to.searchParams.get('nonce')!;
+    const oauthJar = jarOf(start);
+    assert.match(oauthJar, /^dahleh_sign_oauth=/);
+
+    let profile = { email: 'stranger@example.com', email_verified: true, name: 'Stranger' };
+    let seen: { code: string; redirectUri: string; nonce: string } | null = null;
+    google.exchange = async (code, redirectUri, n) => { seen = { code, redirectUri, nonce: n }; return profile; };
+    const callback = (s: string, jar: string) => get(`/api/auth/google/callback?code=abc&state=${encodeURIComponent(s)}`, jar);
+
+    // A response that does not belong to this browser is refused before Google is even asked.
+    assert.equal((await callback('forged', oauthJar)).headers.get('location'), '/?auth_error=google_failed');
+    assert.equal((await callback(state, '')).headers.get('location'), '/?auth_error=google_failed');
+    assert.equal(seen, null);
+
+    // A Google address nobody added cannot get in, and no account is created for it.
+    assert.equal((await callback(state, oauthJar)).headers.get('location'), '/?auth_error=google_no_account');
+    assert.deepEqual(seen, { code: 'abc', redirectUri: `${base}/api/auth/google/callback`, nonce });
+    assert.equal((await db.query("select count(*)::int as n from users where email='stranger@example.com'"))[0].n, 0);
+
+    // An unverified address is refused even when an account with that address exists.
+    profile = { email: 'owner@example.com', email_verified: false, name: 'Owner' };
+    assert.equal((await callback(state, oauthJar)).headers.get('location'), '/?auth_error=google_unverified');
+
+    // A team member added without a password signs in with Google and can then set a password.
+    assert.equal((await api('/api/users', { body: { name: 'Lina Team', email: 'Lina@Example.com' } })).status, 201);
+    assert.equal((await api('/api/login', { body: { email: 'lina@example.com', password: '' } })).status, 401, 'an empty password never works');
+    profile = { email: 'lina@example.com', email_verified: true, name: 'Lina' };
+    const ok = await callback(state, oauthJar);
+    assert.equal(ok.headers.get('location'), '/');
+    const session = jarOf(ok);
+    assert.match(session, /dahleh_sign_session=/);
+    const me = await (await fetch(`${base}/api/bootstrap`, { headers: { cookie: session } })).json();
+    assert.equal(me.user.email, 'lina@example.com');
+    assert.equal(me.user.has_password, false);
+    const setPw = await fetch(`${base}/api/me`, { method: 'PUT', headers: { cookie: session, 'x-dahleh-sign': '1', 'content-type': 'application/json' }, body: JSON.stringify({ new_password: 'a-new-password' }) });
+    assert.equal(setPw.status, 200);
+    assert.equal((await (await fetch(`${base}/api/bootstrap`, { headers: { cookie: session } })).json()).user.has_password, true);
+    const again = await fetch(`${base}/api/me`, { method: 'PUT', headers: { cookie: session, 'x-dahleh-sign': '1', 'content-type': 'application/json' }, body: JSON.stringify({ new_password: 'another-password' }) });
+    assert.equal(again.status, 400, 'once a password exists, changing it needs the current one');
+
+    // A cancelled or failed exchange ends on the login page with a message, not an error page.
+    google.exchange = async () => { throw new Error('exchange refused'); };
+    assert.equal((await callback(state, oauthJar)).headers.get('location'), '/?auth_error=google_failed');
+  } finally {
+    google.exchange = realExchange;
+    config.googleClientId = ''; config.googleClientSecret = '';
+  }
 });
